@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ティア表メーカー</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --panel-bg: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --thumb-size: 84px;
+      --thumb-radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    /* ヘッダー・ツールバー */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    select,
+    input[type="text"],
+    textarea {
+      font: inherit;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 6px 10px;
+      outline: none;
+    }
+
+    select:focus,
+    input[type="text"]:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: #f1f5f9;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    button.danger {
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    button.danger:hover {
+      background: #fef2f2;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+      padding: 5px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .search-input {
+      width: 220px;
+      max-width: 100%;
+    }
+
+    .status-bar {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* メインコンテナ */
+    .main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 10px 40px;
+    }
+
+    /* ティア表本体 */
+    .tier-table {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .tier-row {
+      display: grid;
+      grid-template-columns: 96px 1fr 188px;
+      border-bottom: 1px solid var(--border);
+      min-height: 100px;
+    }
+
+    .tier-row:last-child {
+      border-bottom: none;
+    }
+
+    .tier-label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 6px;
+      text-align: center;
+      color: #fff;
+      word-break: break-word;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .tier-label-title {
+      font-size: 1.45rem;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .tier-label-sub {
+      font-size: 0.75rem;
+      margin-top: 3px;
+      opacity: 0.92;
+    }
+
+    .tier-items {
+      padding: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 6px;
+      min-height: 100px;
+      transition: background 0.15s ease;
+    }
+
+    .tier-items.drag-over {
+      background: #eff6ff;
+      outline: 2px dashed var(--accent);
+      outline-offset: -3px;
+    }
+
+    .tier-actions {
+      border-left: 1px solid var(--border);
+      padding: 8px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: #fff;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      color: #64748b;
+      font-size: 0.95rem;
+    }
+
+    .icon-btn:hover {
+      background: #f1f5f9;
+      color: var(--text);
+    }
+
+    .icon-btn.del:hover {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+
+    /* アイテムカード（統一サイズ・角丸正方形） */
+    .item-card {
+      width: var(--thumb-size);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+
+    .item-card:active {
+      transform: scale(0.97);
+    }
+
+    .item-card.dragging {
+      opacity: 0.4;
+    }
+
+    .item-card.dimmed {
+      opacity: 0.18;
+    }
+
+    .item-card.highlighted .item-thumb {
+      outline: 3px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .item-thumb {
+      width: var(--thumb-size);
+      height: var(--thumb-size);
+      border-radius: var(--thumb-radius);
+      object-fit: cover;
+      background: #f1f5f9;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      display: block;
+    }
+
+    .item-name-caption {
+      display: none;
+      width: 100%;
+      font-size: 0.72rem;
+      color: var(--text);
+      text-align: center;
+      margin-top: 3px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.25;
+    }
+
+    body.show-names .item-name-caption {
+      display: block;
+    }
+
+    /* 未分類プール */
+    .pool-section {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel-bg);
+      overflow: hidden;
+    }
+
+    .pool-header {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pool-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .pool-items {
+      padding: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 110px;
+      align-content: flex-start;
+    }
+
+    .pool-items.drag-over {
+      background: #eff6ff;
+      outline: 2px dashed var(--accent);
+      outline-offset: -3px;
+    }
+
+    .empty-hint {
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 16px 8px;
+    }
+
+    /* モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
+    }
+
+    .modal h2 {
+      margin: 0 0 12px;
+      font-size: 1.1rem;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .field input[type="text"],
+    .field textarea,
+    .field select {
+      width: 100%;
+    }
+
+    .modal-preview {
+      width: 96px;
+      height: 96px;
+      border-radius: var(--thumb-radius);
+      object-fit: cover;
+      border: 1px solid var(--border);
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .move-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid rgba(0,0,0,0.15);
+      cursor: pointer;
+    }
+
+    /* スマホ・狭幅向け調整 */
+    @media (max-width: 640px) {
+      :root {
+        --thumb-size: 68px;
+        --thumb-radius: 11px;
+      }
+
+      .tier-row {
+        grid-template-columns: 70px 1fr;
+      }
+
+      .tier-actions {
+        grid-column: 1 / -1;
+        border-left: none;
+        border-top: 1px solid var(--border);
+        justify-content: flex-end;
+        padding: 4px 8px;
+      }
+
+      .tier-label-title {
+        font-size: 1.2rem;
+      }
+
+      .search-input {
+        width: 160px;
+      }
+    }
+
+    .hidden-input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="toolbar-row">
+      <div class="toolbar-group">
+        <select id="listSelect" aria-label="ティア表の選択"></select>
+        <button id="renameListBtn" type="button" title="表の名前を変更">表名変更</button>
+        <button id="newListBtn" type="button" class="primary">＋新規表</button>
+        <button id="copyListBtn" type="button">表をコピー</button>
+        <button id="deleteListBtn" type="button" class="danger">表を削除</button>
+      </div>
+      <div class="toolbar-group">
+        <button id="exportBtn" type="button">バックアップ出力</button>
+        <button id="importBtn" type="button">バックアップ読込</button>
+        <input id="importFile" class="hidden-input" type="file" accept="application/json" />
+      </div>
+    </div>
+
+    <div class="toolbar-row">
+      <div class="toolbar-group">
+        <input id="searchInput" class="search-input" type="text" placeholder="名前・キャラ名で検索..." />
+        <label class="toggle-label">
+          <input id="showNamesToggle" type="checkbox" />
+          名前を表示
+        </label>
+        <button id="addTierTopBtn" type="button">＋ランク行を追加</button>
+      </div>
+      <div id="statusBar" class="status-bar">自動保存対応（IndexedDB）</div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section id="tierTable" class="tier-table" aria-label="ティア表"></section>
+
+    <section class="pool-section" aria-label="未分類プール">
+      <div class="pool-header">
+        <div class="pool-title">未分類プール（<span id="poolCount">0</span>件）</div>
+        <div class="toolbar-group">
+          <button id="bulkUploadBtn" type="button" class="primary">＋画像を一括追加</button>
+          <input id="bulkUploadInput" class="hidden-input" type="file" accept="image/*" multiple />
+        </div>
+      </div>
+      <div id="poolItems" class="pool-items" data-tier-id="pool"></div>
+    </section>
+  </main>
+
+  <!-- 項目編集・移動モーダル -->
+  <div id="itemModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
+    <div class="modal">
+      <h2 id="itemModalTitle">項目の編集・移動</h2>
+      <img id="editItemPreview" class="modal-preview" alt="プレビュー" />
+      <div class="field">
+        <button id="replaceImageBtn" type="button">画像を変更</button>
+        <input id="replaceImageInput" class="hidden-input" type="file" accept="image/*" />
+      </div>
+      <div class="field">
+        <label for="editItemName">名前・タイトル</label>
+        <input id="editItemName" type="text" placeholder="作品名や対象名" />
+      </div>
+      <div class="field">
+        <label for="editItemChar">キャラクター名（任意）</label>
+        <input id="editItemChar" type="text" placeholder="キャラ名" />
+      </div>
+      <div class="field">
+        <label for="editItemNote">メモ（任意）</label>
+        <textarea id="editItemNote" rows="2" placeholder="評価理由など"></textarea>
+      </div>
+      <div class="field">
+        <label for="editItemTargetTier">移動先ランク</label>
+        <select id="editItemTargetTier"></select>
+        <div class="move-controls">
+          <button id="moveLeftBtn" type="button">← 左へ</button>
+          <button id="moveRightBtn" type="button">右へ →</button>
+          <button id="moveToPoolBtn" type="button">未分類へ戻す</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="deleteItemBtn" type="button" class="danger">削除</button>
+        <div class="toolbar-group">
+          <button id="cancelItemBtn" type="button">閉じる</button>
+          <button id="saveItemBtn" type="button" class="primary">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ランク編集モーダル -->
+  <div id="tierModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tierModalTitle">
+    <div class="modal">
+      <h2 id="tierModalTitle">ランクの編集</h2>
+      <div class="field">
+        <label for="editTierName">ランク名</label>
+        <input id="editTierName" type="text" placeholder="例：S、A、控え" />
+      </div>
+      <div class="field">
+        <label for="editTierSub">サブテキスト（任意）</label>
+        <input id="editTierSub" type="text" placeholder="例：見送り、神作" />
+      </div>
+      <div class="field">
+        <label for="editTierColor">背景色</label>
+        <div class="color-row">
+          <input id="editTierColor" type="color" value="#22c55e" />
+          <div id="colorSwatches" class="toolbar-group"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span></span>
+        <div class="toolbar-group">
+          <button id="cancelTierBtn" type="button">閉じる</button>
+          <button id="saveTierBtn" type="button" class="primary">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ================= IndexedDB 永続化 ================= */
+    const DB_NAME = "tierlist_maker_idb_v1";
+    const DB_STORE = "app_state";
+    const STATE_KEY = "root";
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) {
+            db.createObjectStore(DB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbGet(key) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readonly");
+        const req = tx.objectStore(DB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSet(key, value) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        const req = tx.objectStore(DB_STORE).put(value, key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    /* ================= ユーティリティ ================= */
+    function uid(prefix = "id") {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function createDefaultTiers() {
+      return [
+        { id: uid("tier"), name: "S", sub: "", color: "#ef4444" },
+        { id: uid("tier"), name: "A", sub: "", color: "#f97316" },
+        { id: uid("tier"), name: "B", sub: "", color: "#eab308" },
+        { id: uid("tier"), name: "C", sub: "控え", color: "#22c55e" },
+        { id: uid("tier"), name: "D", sub: "見送り", color: "#14b8a6" }
+      ];
+    }
+
+    function createNewList(title = "マイティア表") {
+      return {
+        id: uid("list"),
+        title,
+        tiers: createDefaultTiers(),
+        items: [],
+        createdAt: Date.now()
+      };
+    }
+
+    function compressImageFile(file, maxSize = 320, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const ratio = Math.min(maxSize / img.width, maxSize / img.height, 1);
+            const w = Math.max(1, Math.round(img.width * ratio));
+            const h = Math.max(1, Math.round(img.height * ratio));
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = () => reject(new Error("画像の読み込みに失敗しました"));
+          img.src = reader.result;
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const COLOR_PRESETS = [
+      "#ef4444", "#f97316", "#eab308", "#22c55e",
+      "#14b8a6", "#06b6d4", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b"
+    ];
+
+    /* ================= アプリ状態 ================= */
+    let appState = {
+      activeListId: null,
+      showNames: false,
+      lists: []
+    };
+
+    let searchQuery = "";
+    let draggedItemId = null;
+    let editingItemId = null;
+    let editingTierId = null;
+    let pendingReplaceImageDataUrl = null;
+    let saveTimer = null;
+
+    /* ================= DOM 参照 ================= */
+    const listSelect = document.getElementById("listSelect");
+    const renameListBtn = document.getElementById("renameListBtn");
+    const newListBtn = document.getElementById("newListBtn");
+    const copyListBtn = document.getElementById("copyListBtn");
+    const deleteListBtn = document.getElementById("deleteListBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const importBtn = document.getElementById("importBtn");
+    const importFile = document.getElementById("importFile");
+    const searchInput = document.getElementById("searchInput");
+    const showNamesToggle = document.getElementById("showNamesToggle");
+    const addTierTopBtn = document.getElementById("addTierTopBtn");
+    const statusBar = document.getElementById("statusBar");
+
+    const tierTable = document.getElementById("tierTable");
+    const poolItemsEl = document.getElementById("poolItems");
+    const poolCountEl = document.getElementById("poolCount");
+    const bulkUploadBtn = document.getElementById("bulkUploadBtn");
+    const bulkUploadInput = document.getElementById("bulkUploadInput");
+
+    const itemModalBackdrop = document.getElementById("itemModalBackdrop");
+    const editItemPreview = document.getElementById("editItemPreview");
+    const replaceImageBtn = document.getElementById("replaceImageBtn");
+    const replaceImageInput = document.getElementById("replaceImageInput");
+    const editItemName = document.getElementById("editItemName");
+    const editItemChar = document.getElementById("editItemChar");
+    const editItemNote = document.getElementById("editItemNote");
+    const editItemTargetTier = document.getElementById("editItemTargetTier");
+    const moveLeftBtn = document.getElementById("moveLeftBtn");
+    const moveRightBtn = document.getElementById("moveRightBtn");
+    const moveToPoolBtn = document.getElementById("moveToPoolBtn");
+    const deleteItemBtn = document.getElementById("deleteItemBtn");
+    const cancelItemBtn = document.getElementById("cancelItemBtn");
+    const saveItemBtn = document.getElementById("saveItemBtn");
+
+    const tierModalBackdrop = document.getElementById("tierModalBackdrop");
+    const editTierName = document.getElementById("editTierName");
+    const editTierSub = document.getElementById("editTierSub");
+    const editTierColor = document.getElementById("editTierColor");
+    const colorSwatches = document.getElementById("colorSwatches");
+    const cancelTierBtn = document.getElementById("cancelTierBtn");
+    const saveTierBtn = document.getElementById("saveTierBtn");
+
+    function getActiveList() {
+      return appState.lists.find((l) => l.id === appState.activeListId) || appState.lists[0];
+    }
+
+    function setStatus(msg) {
+      statusBar.textContent = msg;
+    }
+
+    function scheduleSave() {
+      setStatus("保存中...");
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        try {
+          await idbSet(STATE_KEY, appState);
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, "0");
+          const mm = String(now.getMinutes()).padStart(2, "0");
+          const ss = String(now.getSeconds()).padStart(2, "0");
+          setStatus(`自動保存済み (${hh}:${mm}:${ss})`);
+        } catch (err) {
+          console.error(err);
+          setStatus("保存に失敗しました（容量不足の可能性）");
+        }
+      }, 200);
+    }
+
+    /* ================= レンダリング ================= */
+    function matchesSearch(item) {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      const name = (item.name || "").toLowerCase();
+      const ch = (item.character || "").toLowerCase();
+      const note = (item.note || "").toLowerCase();
+      return name.includes(q) || ch.includes(q) || note.includes(q);
+    }
+
+    function createItemCard(item) {
+      const card = document.createElement("div");
+      card.className = "item-card";
+      card.draggable = true;
+      card.dataset.itemId = item.id;
+
+      const hasQuery = searchQuery.trim().length > 0;
+      if (hasQuery) {
+        if (matchesSearch(item)) {
+          card.classList.add("highlighted");
+        } else {
+          card.classList.add("dimmed");
+        }
+      }
+
+      const tooltipParts = [];
+      if (item.name) tooltipParts.push(item.name);
+      if (item.character) tooltipParts.push(`キャラ: ${item.character}`);
+      card.title = tooltipParts.join(" / ") || "タップして編集・移動";
+
+      const img = document.createElement("img");
+      img.className = "item-thumb";
+      img.src = item.imageDataUrl;
+      img.alt = item.name || item.character || "item";
+      img.draggable = false;
+
+      const caption = document.createElement("div");
+      caption.className = "item-name-caption";
+      caption.textContent = item.name || item.character || "（無題）";
+
+      card.appendChild(img);
+      card.appendChild(caption);
+
+      card.addEventListener("click", () => openItemModal(item.id));
+
+      card.addEventListener("dragstart", (e) => {
+        draggedItemId = item.id;
+        card.classList.add("dragging");
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", item.id);
+      });
+
+      card.addEventListener("dragend", () => {
+        draggedItemId = null;
+        card.classList.remove("dragging");
+        document.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+      });
+
+      card.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+
+      card.addEventListener("drop", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const movingId = draggedItemId || e.dataTransfer.getData("text/plain");
+        if (!movingId || movingId === item.id) return;
+        moveItemBefore(movingId, item.tierId, item.id);
+      });
+
+      return card;
+    }
+
+    function attachDropZone(zoneEl, tierId) {
+      zoneEl.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        zoneEl.classList.add("drag-over");
+      });
+      zoneEl.addEventListener("dragleave", () => {
+        zoneEl.classList.remove("drag-over");
+      });
+      zoneEl.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zoneEl.classList.remove("drag-over");
+        const movingId = draggedItemId || e.dataTransfer.getData("text/plain");
+        if (!movingId) return;
+        moveItemToEnd(movingId, tierId);
+      });
+    }
+
+    function render() {
+      document.body.classList.toggle("show-names", !!appState.showNames);
+      showNamesToggle.checked = !!appState.showNames;
+
+      const list = getActiveList();
+      if (!list) return;
+
+      listSelect.innerHTML = "";
+      appState.lists.forEach((l) => {
+        const opt = document.createElement("option");
+        opt.value = l.id;
+        opt.textContent = l.title;
+        if (l.id === list.id) opt.selected = true;
+        listSelect.appendChild(opt);
+      });
+
+      tierTable.innerHTML = "";
+      list.tiers.forEach((tier, idx) => {
+        const row = document.createElement("div");
+        row.className = "tier-row";
+
+        const label = document.createElement("div");
+        label.className = "tier-label";
+        label.style.background = tier.color || "#22c55e";
+        label.title = "タップしてランク名・色を編集";
+        label.addEventListener("click", () => openTierModal(tier.id));
+
+        const tTitle = document.createElement("div");
+        tTitle.className = "tier-label-title";
+        tTitle.textContent = tier.name;
+        label.appendChild(tTitle);
+
+        if (tier.sub) {
+          const tSub = document.createElement("div");
+          tSub.className = "tier-label-sub";
+          tSub.textContent = tier.sub;
+          label.appendChild(tSub);
+        }
+
+        const itemsZone = document.createElement("div");
+        itemsZone.className = "tier-items";
+        itemsZone.dataset.tierId = tier.id;
+        attachDropZone(itemsZone, tier.id);
+
+        const tierItems = list.items.filter((it) => it.tierId === tier.id);
+        tierItems.forEach((it) => itemsZone.appendChild(createItemCard(it)));
+
+        const actions = document.createElement("div");
+        actions.className = "tier-actions";
+
+        const addBelowBtn = document.createElement("button");
+        addBelowBtn.type = "button";
+        addBelowBtn.className = "icon-btn";
+        addBelowBtn.textContent = "＋";
+        addBelowBtn.title = "この下にランク行を追加";
+        addBelowBtn.addEventListener("click", () => {
+          const newTier = { id: uid("tier"), name: "NEW", sub: "", color: "#3b82f6" };
+          list.tiers.splice(idx + 1, 0, newTier);
+          scheduleSave();
+          render();
+        });
+
+        const upBtn = document.createElement("button");
+        upBtn.type = "button";
+        upBtn.className = "icon-btn";
+        upBtn.textContent = "⌃";
+        upBtn.title = "上へ移動";
+        upBtn.disabled = idx === 0;
+        upBtn.addEventListener("click", () => {
+          if (idx === 0) return;
+          const tmp = list.tiers[idx - 1];
+          list.tiers[idx - 1] = list.tiers[idx];
+          list.tiers[idx] = tmp;
+          scheduleSave();
+          render();
+        });
+
+        const downBtn = document.createElement("button");
+        downBtn.type = "button";
+        downBtn.className = "icon-btn";
+        downBtn.textContent = "⌄";
+        downBtn.title = "下へ移動";
+        downBtn.disabled = idx === list.tiers.length - 1;
+        downBtn.addEventListener("click", () => {
+          if (idx >= list.tiers.length - 1) return;
+          const tmp = list.tiers[idx + 1];
+          list.tiers[idx + 1] = list.tiers[idx];
+          list.tiers[idx] = tmp;
+          scheduleSave();
+          render();
+        });
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "icon-btn";
+        editBtn.textContent = "⚙";
+        editBtn.title = "名前・色を編集";
+        editBtn.addEventListener("click", () => openTierModal(tier.id));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "icon-btn del";
+        delBtn.textContent = "🗑";
+        delBtn.title = "このランク行を削除（中の画像は未分類へ移動）";
+        delBtn.addEventListener("click", () => {
+          if (!confirm(`ランク「${tier.name}」を削除しますか？\n中の画像は未分類プールに戻ります。`)) return;
+          list.items.forEach((it) => {
+            if (it.tierId === tier.id) it.tierId = "pool";
+          });
+          list.tiers = list.tiers.filter((t) => t.id !== tier.id);
+          scheduleSave();
+          render();
+        });
+
+        actions.append(addBelowBtn, upBtn, downBtn, editBtn, delBtn);
+        row.append(label, itemsZone, actions);
+        tierTable.appendChild(row);
+      });
+
+      const poolItems = list.items.filter((it) => it.tierId === "pool");
+      poolCountEl.textContent = String(poolItems.length);
+      poolItemsEl.innerHTML = "";
+      if (poolItems.length === 0) {
+        const hint = document.createElement("div");
+        hint.className = "empty-hint";
+        hint.textContent = "「＋画像を一括追加」から端末の画像をまとめて追加できます。";
+        poolItemsEl.appendChild(hint);
+      } else {
+        poolItems.forEach((it) => poolItemsEl.appendChild(createItemCard(it)));
+      }
+    }
+
+    /* ================= 移動ロジック ================= */
+    function moveItemToEnd(itemId, targetTierId) {
+      const list = getActiveList();
+      const idx = list.items.findIndex((it) => it.id === itemId);
+      if (idx === -1) return;
+      const [item] = list.items.splice(idx, 1);
+      item.tierId = targetTierId;
+      list.items.push(item);
+      scheduleSave();
+      render();
+    }
+
+    function moveItemBefore(movingId, targetTierId, beforeItemId) {
+      const list = getActiveList();
+      const fromIdx = list.items.findIndex((it) => it.id === movingId);
+      if (fromIdx === -1) return;
+      const [item] = list.items.splice(fromIdx, 1);
+      item.tierId = targetTierId;
+      const targetIdx = list.items.findIndex((it) => it.id === beforeItemId);
+      if (targetIdx === -1) {
+        list.items.push(item);
+      } else {
+        list.items.splice(targetIdx, 0, item);
+      }
+      scheduleSave();
+      render();
+    }
+
+    function shiftItemInSameTier(itemId, delta) {
+      const list = getActiveList();
+      const item = list.items.find((it) => it.id === itemId);
+      if (!item) return;
+      const sameTierItems = list.items.filter((it) => it.tierId === item.tierId);
+      const pos = sameTierItems.findIndex((it) => it.id === itemId);
+      const nextPos = pos + delta;
+      if (nextPos < 0 || nextPos >= sameTierItems.length) return;
+
+      const swapTarget = sameTierItems[nextPos];
+      const idxA = list.items.indexOf(item);
+      const idxB = list.items.indexOf(swapTarget);
+      list.items[idxA] = swapTarget;
+      list.items[idxB] = item;
+      scheduleSave();
+      render();
+    }
+
+    /* ================= モーダル操作 ================= */
+    function openItemModal(itemId) {
+      const list = getActiveList();
+      const item = list.items.find((it) => it.id === itemId);
+      if (!item) return;
+
+      editingItemId = itemId;
+      pendingReplaceImageDataUrl = null;
+      editItemPreview.src = item.imageDataUrl;
+      editItemName.value = item.name || "";
+      editItemChar.value = item.character || "";
+      editItemNote.value = item.note || "";
+
+      editItemTargetTier.innerHTML = "";
+      list.tiers.forEach((t) => {
+        const opt = document.createElement("option");
+        opt.value = t.id;
+        opt.textContent = t.sub ? `${t.name}（${t.sub}）` : t.name;
+        if (item.tierId === t.id) opt.selected = true;
+        editItemTargetTier.appendChild(opt);
+      });
+      const poolOpt = document.createElement("option");
+      poolOpt.value = "pool";
+      poolOpt.textContent = "未分類プール";
+      if (item.tierId === "pool") poolOpt.selected = true;
+      editItemTargetTier.appendChild(poolOpt);
+
+      itemModalBackdrop.classList.add("open");
+    }
+
+    function closeItemModal() {
+      itemModalBackdrop.classList.remove("open");
+      editingItemId = null;
+      pendingReplaceImageDataUrl = null;
+    }
+
+    function openTierModal(tierId) {
+      const list = getActiveList();
+      const tier = list.tiers.find((t) => t.id === tierId);
+      if (!tier) return;
+      editingTierId = tierId;
+      editTierName.value = tier.name || "";
+      editTierSub.value = tier.sub || "";
+      editTierColor.value = tier.color || "#22c55e";
+      tierModalBackdrop.classList.add("open");
+    }
+
+    function closeTierModal() {
+      tierModalBackdrop.classList.remove("open");
+      editingTierId = null;
+    }
+
+    /* ================= イベント登録 ================= */
+    attachDropZone(poolItemsEl, "pool");
+
+    listSelect.addEventListener("change", () => {
+      appState.activeListId = listSelect.value;
+      scheduleSave();
+      render();
+    });
+
+    newListBtn.addEventListener("click", () => {
+      const title = prompt("新しいティア表の名前を入力してください", `ティア表 ${appState.lists.length + 1}`);
+      if (title === null) return;
+      const list = createNewList(title.trim() || `ティア表 ${appState.lists.length + 1}`);
+      appState.lists.push(list);
+      appState.activeListId = list.id;
+      scheduleSave();
+      render();
+    });
+
+    renameListBtn.addEventListener("click", () => {
+      const list = getActiveList();
+      const title = prompt("ティア表の新しい名前を入力してください", list.title);
+      if (title === null) return;
+      list.title = title.trim() || list.title;
+      scheduleSave();
+      render();
+    });
+
+    copyListBtn.addEventListener("click", () => {
+      const list = getActiveList();
+      const copied = JSON.parse(JSON.stringify(list));
+      copied.id = uid("list");
+      copied.title = `${list.title}（コピー）`;
+      copied.createdAt = Date.now();
+      appState.lists.push(copied);
+      appState.activeListId = copied.id;
+      scheduleSave();
+      render();
+    });
+
+    deleteListBtn.addEventListener("click", () => {
+      if (appState.lists.length <= 1) {
+        alert("最後の1つのティア表は削除できません。");
+        return;
+      }
+      const list = getActiveList();
+      if (!confirm(`「${list.title}」を削除しますか？`)) return;
+      appState.lists = appState.lists.filter((l) => l.id !== list.id);
+      appState.activeListId = appState.lists[0].id;
+      scheduleSave();
+      render();
+    });
+
+    showNamesToggle.addEventListener("change", () => {
+      appState.showNames = showNamesToggle.checked;
+      scheduleSave();
+      render();
+    });
+
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value;
+      render();
+    });
+
+    addTierTopBtn.addEventListener("click", () => {
+      const list = getActiveList();
+      const name = prompt("追加するランク名を入力してください", "E");
+      if (name === null) return;
+      list.tiers.push({ id: uid("tier"), name: name.trim() || "NEW", sub: "", color: "#06b6d4" });
+      scheduleSave();
+      render();
+    });
+
+    bulkUploadBtn.addEventListener("click", () => {
+      bulkUploadInput.click();
+    });
+
+    bulkUploadInput.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const list = getActiveList();
+      setStatus(`${files.length}枚の画像を読み込み中...`);
+      for (const file of files) {
+        try {
+          const dataUrl = await compressImageFile(file);
+          const baseName = file.name.replace(/\.[^.]+$/, "");
+          list.items.push({
+            id: uid("item"),
+            name: baseName,
+            character: "",
+            note: "",
+            imageDataUrl: dataUrl,
+            tierId: "pool"
+          });
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      bulkUploadInput.value = "";
+      scheduleSave();
+      render();
+    });
+
+    replaceImageBtn.addEventListener("click", () => replaceImageInput.click());
+    replaceImageInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        pendingReplaceImageDataUrl = await compressImageFile(file);
+        editItemPreview.src = pendingReplaceImageDataUrl;
+      } catch (err) {
+        alert("画像の読み込みに失敗しました。");
+      }
+      replaceImageInput.value = "";
+    });
+
+    moveLeftBtn.addEventListener("click", () => {
+      if (!editingItemId) return;
+      shiftItemInSameTier(editingItemId, -1);
+    });
+
+    moveRightBtn.addEventListener("click", () => {
+      if (!editingItemId) return;
+      shiftItemInSameTier(editingItemId, 1);
+    });
+
+    moveToPoolBtn.addEventListener("click", () => {
+      editItemTargetTier.value = "pool";
+    });
+
+    saveItemBtn.addEventListener("click", () => {
+      if (!editingItemId) return;
+      const list = getActiveList();
+      const item = list.items.find((it) => it.id === editingItemId);
+      if (!item) return;
+
+      item.name = editItemName.value.trim();
+      item.character = editItemChar.value.trim();
+      item.note = editItemNote.value.trim();
+      if (pendingReplaceImageDataUrl) {
+        item.imageDataUrl = pendingReplaceImageDataUrl;
+      }
+      const nextTierId = editItemTargetTier.value;
+      if (item.tierId !== nextTierId) {
+        moveItemToEnd(item.id, nextTierId);
+      } else {
+        scheduleSave();
+        render();
+      }
+      closeItemModal();
+    });
+
+    deleteItemBtn.addEventListener("click", () => {
+      if (!editingItemId) return;
+      if (!confirm("この項目を削除しますか？")) return;
+      const list = getActiveList();
+      list.items = list.items.filter((it) => it.id !== editingItemId);
+      scheduleSave();
+      render();
+      closeItemModal();
+    });
+
+    cancelItemBtn.addEventListener("click", closeItemModal);
+    itemModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === itemModalBackdrop) closeItemModal();
+    });
+
+    COLOR_PRESETS.forEach((hex) => {
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.className = "color-swatch";
+      sw.style.background = hex;
+      sw.title = hex;
+      sw.addEventListener("click", () => {
+        editTierColor.value = hex;
+      });
+      colorSwatches.appendChild(sw);
+    });
+
+    saveTierBtn.addEventListener("click", () => {
+      if (!editingTierId) return;
+      const list = getActiveList();
+      const tier = list.tiers.find((t) => t.id === editingTierId);
+      if (!tier) return;
+      tier.name = editTierName.value.trim() || " ";
+      tier.sub = editTierSub.value.trim();
+      tier.color = editTierColor.value;
+      scheduleSave();
+      render();
+      closeTierModal();
+    });
+
+    cancelTierBtn.addEventListener("click", closeTierModal);
+    tierModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === tierModalBackdrop) closeTierModal();
+    });
+
+    exportBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(appState)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `tierlist-backup-${dateStr}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    importBtn.addEventListener("click", () => importFile.click());
+    importFile.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (!parsed || !Array.isArray(parsed.lists) || parsed.lists.length === 0) {
+            alert("バックアップファイルの形式が正しくありません。");
+            return;
+          }
+          appState = parsed;
+          if (!appState.lists.some((l) => l.id === appState.activeListId)) {
+            appState.activeListId = appState.lists[0].id;
+          }
+          scheduleSave();
+          render();
+          setStatus("バックアップを読み込みました");
+        } catch (err) {
+          alert("読み込みに失敗しました。");
+        }
+      };
+      reader.readAsText(file);
+      importFile.value = "";
+    });
+
+    /* ================= 初期化 ================= */
+    async function init() {
+      try {
+        const saved = await idbGet(STATE_KEY);
+        if (saved && Array.isArray(saved.lists) && saved.lists.length > 0) {
+          appState = saved;
+          if (!appState.lists.some((l) => l.id === appState.activeListId)) {
+            appState.activeListId = appState.lists[0].id;
+          }
+        } else {
+          const first = createNewList("マイティア表");
+          appState = {
+            activeListId: first.id,
+            showNames: false,
+            lists: [first]
+          };
+          await idbSet(STATE_KEY, appState);
+        }
+      } catch (err) {
+        console.error(err);
+        const first = createNewList("マイティア表");
+        appState = {
+          activeListId: first.id,
+          showNames: false,
+          lists: [first]
+        };
+      }
+      render();
+    }
+
+    init();
+  </script>
+</body>
+</html>
